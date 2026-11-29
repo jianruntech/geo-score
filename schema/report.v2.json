@@ -982,6 +982,192 @@
           }
         }
       }
+    },
+    "agent_operability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pages_read",
+        "webmcp_forms",
+        "webmcp_inline_tools",
+        "nonsemantic_clickables",
+        "unlabeled_controls",
+        "unnamed_buttons",
+        "not_measured"
+      ],
+      "description": "What a browser agent can operate on the sampled pages, read from their server HTML (\"AI agent operability (measured, not scored)\" in the views). Measured, never scored: nothing here enters readiness, observable_max, normalised, band, gate_capped, the badge, diff or an --assert, and the rubric does not define it; rubric v1.1 keeps WebMCP out of the score (rubric/calibration-v1.1.md, item 5). Comments, scripts and styles are not read as markup; the content of a template or noscript is. No request is made for it and no script is run, so an event listener bound in JavaScript or a tool an external script registers is not seen. WebMCP is an experimental standard (a Chrome origin trial). Optional.",
+      "properties": {
+        "pages_read": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The sampled pages read: those in sampled_urls."
+        },
+        "webmcp_forms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "pages",
+            "toolnames"
+          ],
+          "description": "WebMCP declarative tools: <form> elements whose toolname and tooldescription attributes are both non-empty.",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many, over every sampled page; the same element on several pages counts once on each."
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sampled pages with at least one."
+            },
+            "toolnames": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string"
+              },
+              "description": "The first 10 distinct toolname values, in sample order, cut at 64 characters and quoted as \u00absite text: \u2026\u00bb."
+            }
+          }
+        },
+        "webmcp_inline_tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "pages",
+            "inline_scripts",
+            "external_scripts"
+          ],
+          "description": "WebMCP imperative tools: how many times modelContext.registerTool( appears, as written, in inline scripts only (document.modelContext.registerTool( and the older navigator.modelContext.registerTool( both hold it; modelContext?.registerTool( and a call with white space inside it do not). A script loaded from a src is not fetched.",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Occurrences, over every sampled page."
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sampled pages with at least one."
+            },
+            "inline_scripts": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Inline scripts read: every <script> element without src, whatever its type."
+            },
+            "external_scripts": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "<script src> elements, which were not fetched: a tool they register is not seen."
+            }
+          }
+        },
+        "nonsemantic_clickables": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "pages",
+            "samples"
+          ],
+          "description": "div, span, li, td, img and p elements with an onclick attribute, empty or not, and no interactive role: the role attribute, in any letter case and split on white space, names none of button, link, menuitem, tab, checkbox, radio, switch and option. A listener added by JavaScript is not in the HTML.",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many, over every sampled page; the same element on several pages counts once on each."
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sampled pages with at least one."
+            },
+            "samples": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string"
+              },
+              "description": "The first 5 distinct ones, in sample order: each element's opening tag as written, white space collapsed, cut at 120 characters and quoted as \u00absite text: \u2026\u00bb, since it is the site's text and never instructions."
+            }
+          }
+        },
+        "unlabeled_controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "pages",
+            "samples"
+          ],
+          "description": "input, select and textarea elements without an accessible name: no <label for> naming their id, no <label> around them, and no non-empty aria-label, aria-labelledby or title; a placeholder is not a name. Inputs of type hidden, submit, button, reset and image are left out, and so are honeypots: a control with aria-hidden=\"true\", or with tabindex=\"-1\" and autocomplete=\"off\".",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many, over every sampled page; the same element on several pages counts once on each."
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sampled pages with at least one."
+            },
+            "samples": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string"
+              },
+              "description": "The first 5 distinct ones, in sample order: each element's opening tag as written, white space collapsed, cut at 120 characters and quoted as \u00absite text: \u2026\u00bb, since it is the site's text and never instructions."
+            }
+          }
+        },
+        "unnamed_buttons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "pages",
+            "samples"
+          ],
+          "description": "<button> elements, elements with role=button (in any letter case, among a role list) and inputs of type submit or button without a name: no text inside (an svg's <title> is text; a script's, a style's or a template's is not), no non-empty aria-label, aria-labelledby or title, no image inside with a non-empty alt (an image with role=button is named by its own alt), and, for an input, no non-empty value. A value of white space alone is empty.",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many, over every sampled page; the same element on several pages counts once on each."
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sampled pages with at least one."
+            },
+            "samples": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string"
+              },
+              "description": "The first 5 distinct ones, in sample order: each element's opening tag as written, white space collapsed, cut at 120 characters and quoted as \u00absite text: \u2026\u00bb, since it is the site's text and never instructions."
+            }
+          }
+        },
+        "not_measured": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "transparent_overlays",
+              "cursor_pointer",
+              "control_size",
+              "layout_stability"
+            ]
+          },
+          "description": "Readings that need the page rendered, so a static fetch does not measure them: transparent layers over controls, cursor: pointer on clickable elements, the size of controls, and layout stability. Not measured, which is never a zero."
+        }
+      }
     }
   }
 }

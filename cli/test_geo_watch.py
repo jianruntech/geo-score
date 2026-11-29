@@ -1405,6 +1405,22 @@ class MCP(Base):
                                                    {"id": "p1.sitemap", "state": "scored", "points": 1, "max": 4}]}
         self.assertEqual(re.findall(r"^- `([^`]+)`", gw.score_summary(old, {}, j), re.M), ["p1.sitemap"])
 
+    def test_score_site_carries_agent_operability_outside_the_score(self):
+        # structuredContent is the report as the CLI writes it, agent_operability included; the text says it in the
+        # CLI's words, after the gaps, and quotes the site's markup as fenced code. A report without it shows nothing
+        gs = gw.load_geo_score()
+        res = dict(root="https://x.test", urls=["https://x.test/"], lang="en", tier={c[0]: c[3] for c in gs.SPEC},
+                   ev={c[0]: "" for c in gs.SPEC}, bonus={b[0]: 0 for b in gs.BONUS}, robots_bytes=0,
+                   agent_operability=gs.agent_operability(['<div onclick="go()"></div><button></button>']))
+        j = gs.as_json(res)
+        self.assertEqual(j["agent_operability"]["nonsemantic_clickables"]["count"], 1)
+        text = gw.score_summary(gs, res, j)
+        self.assertIn("\n## AI agent operability (measured, not scored)\n", text)
+        self.assertIn('- `«site text: <div onclick="go()">»`', text)
+        self.assertLess(text.index("Gaps, gates at zero first"), text.index("AI agent operability"))
+        self.assertNotIn("AI agent operability", gw.score_summary(gs, dict(res, agent_operability=None),
+                                                                  gs.as_json(dict(res, agent_operability=None))))
+
     def test_score_site_is_listed_only_when_geo_score_is_found(self):
         real = gw.load_geo_score
         gw.load_geo_score = lambda: None

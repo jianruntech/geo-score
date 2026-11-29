@@ -1185,6 +1185,172 @@ gs.page_hreflang(gs.Resp("u", 200, ("<link " + 'a="a=' * 400000).encode()))
 gs.link_header_alternates('<a>; rel="' * 300000)
 ok(_time.time() - _t0 < 1, "unclosed quotes are read in one pass (%.1f s)" % (_time.time() - _t0))
 
+# ── AI agent operability: measured from the static HTML, never scored ──
+def _ao(*pages):
+    return gs.agent_operability(list(pages))
+def _n(h, reading):
+    return _ao(h)[reading]["count"]
+# a fully semantic page counts nothing
+_semantic = ('<form role="search"><label for="q">Search</label><input id="q" type="search" placeholder="Search">'
+             '<button type="submit">Go</button></form><a href="/x" onclick="track()">X</a>'
+             '<label for="s">Size</label><select id="s"><option>S</option></select>'
+             '<button aria-label="Menu"><svg><path d="M0"/></svg></button><button><img src="b.png" alt="Basket"></button>'
+             '<input type="hidden" name="t"><input type="submit" value="Send"><input type="image" src="go.png">')
+eq({k: v["count"] for k, v in _ao(_semantic).items() if isinstance(v, dict)},
+   {"webmcp_forms": 0, "webmcp_inline_tools": 0, "nonsemantic_clickables": 0, "unlabeled_controls": 0,
+    "unnamed_buttons": 0}, "a page of real, named controls counts nothing")
+# nonsemantic_clickables: onclick on div, span, li, td, img or p, without an interactive role
+eq(_n('<div onclick="go()">a</div><span onClick=x>b</span><ul><li onclick=y>c</li></ul><table><tr><td onclick=z>d</td>'
+      '</tr></table><img src=a.png alt="" onclick=q><p onclick=r>e</p>', "nonsemantic_clickables"), 6,
+   "an onclick on each of the six element names counts, in any letter case")
+eq(_n('<section onclick=a>x</section><a onclick=b>y</a><button onclick=c>z</button>', "nonsemantic_clickables"), 0,
+   "other elements are not counted: a, button and section are not on the list")
+eq(_n(''.join('<div role="%s" onclick="go()">x</div>' % r for r in sorted(gs.INTERACTIVE_ROLES)), "nonsemantic_clickables"),
+   0, "a div with an interactive role (button, link, menuitem, tab, checkbox, radio, switch, option) is not counted")
+eq(_n('<div role="presentation" onclick="go()">x</div><span role="" onclick="go()">y</span>', "nonsemantic_clickables"),
+   2, "a role that is not interactive does not take it off the list")
+eq(_n('<div class="card">x</div><script>document.querySelector(".card").onclick = go</script>', "nonsemantic_clickables"),
+   0, "a listener bound in JavaScript is not in the HTML, so it is not seen")
+eq(_ao('<div class="card" onclick="go()">' + "x" * 300 + '</div>')["nonsemantic_clickables"]["samples"],
+   ['«site text: <div class="card" onclick="go()">»'], "a sample is the opening tag, quoted as site text")
+_long = _ao('<div data-x="%s" onclick="go()">x</div>' % ("y" * 400))["nonsemantic_clickables"]["samples"][0]
+ok(_long.startswith("«site text: <div") and _long.endswith("…»") and len(_long) < 150, "and cut: %r" % _long)
+# unlabeled_controls
+eq(_n('<input type="text" placeholder="Name"><textarea placeholder="Note"></textarea><select></select><input>',
+      "unlabeled_controls"), 4, "a field named only by its placeholder, or not at all, counts")
+eq(_n('<input type="hidden"><input type="submit"><input type="BUTTON"><input type="reset"><input type="image" src=x>',
+      "unlabeled_controls"), 0, "hidden fields and button inputs are not fields to label")
+eq(_n('<input name="hp" aria-hidden="true"><input name="hp2" tabindex="-1" autocomplete="off"><textarea aria-hidden=true>'
+      '</textarea>', "unlabeled_controls"), 0, "a honeypot is left out: aria-hidden, or tabindex=-1 with autocomplete=off")
+eq(_n('<input name="x" tabindex="-1"><input name="y" autocomplete="off">', "unlabeled_controls"), 2,
+   "tabindex=-1 alone, or autocomplete=off alone, is not a honeypot")
+eq(_n('<label>Email <input type="email"></label><label><span>Note</span><textarea></textarea></label>'
+      '<label>Size <select><option>S</option></select></label>', "unlabeled_controls"), 0, "a field inside a label is named")
+eq(_n('<input id="e"><label for="e">Email</label><label for="p">Phone</label><input id="p">', "unlabeled_controls"), 0,
+   "a <label for> names the field with that id, before or after it")
+eq(_n('<label for="E">Email</label><input id="e"><label for="z">Zip</label><input name="z">', "unlabeled_controls"), 2,
+   "a label for another id, or for a field with no id, names nothing")
+eq(_n('<input aria-label="Email"><input aria-labelledby="h"><input title="Email"><input aria-label=" ">',
+      "unlabeled_controls"), 1, "aria-label, aria-labelledby and title name a field; a blank one does not")
+eq(_n('<label>Email</label><input type="email">', "unlabeled_controls"), 1, "a label that has closed names nothing after it")
+# unnamed_buttons
+eq(_n('<button class="close"><svg aria-hidden="true"><path d="M0"/></svg></button><button><img src="x.png" alt=""></button>'
+      '<button> &nbsp; </button><div role="button"><i class="icon"></i></div><input type="submit"><input type="button" '
+      'value=" "><img role="button" src="x.png" alt="">', "unnamed_buttons"), 7,
+   "a button with only an icon, an empty alt, white space, or an input without a value has no name")
+eq(_n('<button>Go</button><button><span class="sr-only">Search</span></button><button aria-label="Menu"></button>'
+      '<button aria-labelledby="m"></button><button title="Help"></button><button><img src="x" alt="Close"></button>'
+      '<input type="submit" value="Send"><input type="button" aria-label="Open"><div role="button">Open</div>'
+      '<span role="button"><span><img alt="Cart" src="c.png"></span></span><img role="button" alt="Play" src="p.png">',
+      "unnamed_buttons"), 0, "text, aria-label, aria-labelledby, title, an image's alt or a value names a button")
+eq(_n('<div role="button"><div class="icon"></div>Open</div>', "unnamed_buttons"), 0,
+   "a role=button div's text after a nested div of the same name is its own")
+eq(_n('<div role="button"><div class="icon"></div></div><p>Text after the button</p>', "unnamed_buttons"), 1,
+   "and text after it closes is not")
+eq(_n('<div role="button"><div role="button">Inner</div></div>', "unnamed_buttons"), 0,
+   "a button inside a button: the inner one's text is inside the outer one too")
+eq(_n('<div role="button"><div role="button"></div>Outer</div>', "unnamed_buttons"), 1,
+   "and only the inner one, empty, has no name")
+# webmcp_forms: toolname and tooldescription, both non-empty
+_wf = _ao('<form toolname="searchProducts" tooldescription="Search the catalogue"></form>'
+          '<form toolname="noDescription"></form><form tooldescription="no name"></form>'
+          '<form toolname=" " tooldescription="blank name"></form>',
+          '<form toolname="searchProducts" tooldescription="Search"></form>'
+          '<form TOOLNAME="bookTable" TOOLDESCRIPTION="Book a table"></form>')["webmcp_forms"]
+eq(_wf, {"count": 3, "pages": 2, "toolnames": ["«site text: searchProducts»", "«site text: bookTable»"]},
+   "forms with both attributes count on every page; the names are listed once each, in sample order")
+eq(len(_ao("".join('<form toolname="t%d" tooldescription="d">' % i for i in range(30)))["webmcp_forms"]["toolnames"]),
+   gs.OPERABILITY_TOOLNAMES, "at most OPERABILITY_TOOLNAMES names are listed")
+# webmcp_inline_tools: "modelContext.registerTool(" as written, in every script without src
+_wt = _ao('<script>document.modelContext.registerTool({name: "a"}); document.modelContext.registerTool({name: "b"})'
+          '</script><script type="module">navigator.modelContext.registerTool({name: "c"})</script>'
+          '<script src="/tools.js">navigator.modelContext.registerTool({name: "ignored"})</script>'
+          '<!-- <script>document.modelContext.registerTool({})</script> -->'
+          '<p>document.modelContext.registerTool( in prose</p>')["webmcp_inline_tools"]
+eq(_wt, {"count": 3, "pages": 1, "inline_scripts": 2, "external_scripts": 1},
+   "document and navigator count, each call; not an external script, a commented-out script or prose")
+eq(_n('<script>navigator.modelContext?.registerTool({}); navigator.modelContext . registerTool ({}); '
+      'mc.registerTool({})</script>', "webmcp_inline_tools"), 0,
+   "counted as written: optional chaining, white space inside the call or another receiver is not counted")
+eq(_n('<script type="application/ld+json">{"x": "document.modelContext.registerTool("}</script>'
+      '<script type="text/template">navigator.modelContext.registerTool(</script>', "webmcp_inline_tools"), 2,
+   "every script without src is inline, whatever its type")
+eq(_n('<script><!--\nnavigator.modelContext.registerTool({})\n//--></script>', "webmcp_inline_tools"), 1,
+   "an old-style HTML comment inside a script does not hide its code")
+# comments, scripts and styles are not markup; templates and noscript are, and the controls in them count
+eq(_n('<!-- <div onclick="x()"></div> --><style>div[onclick] {}</style><script>"<div onclick=z()>"</script>',
+      "nonsemantic_clickables"), 0, "markup inside a comment, a style or a script is not on the page")
+eq([_n('<template><div onclick="y()"></div></template><noscript><span onclick="z()"></span></noscript>', k)
+    for k in ("nonsemantic_clickables",)] + [_n('<template><input></template><noscript><button></button></noscript>', k)
+                                             for k in ("unlabeled_controls", "unnamed_buttons")], [2, 1, 1],
+   "the elements inside a template or noscript count")
+eq(_n('<button><template>Hidden</template></button><button><noscript>Shown</noscript></button>', "unnamed_buttons"), 1,
+   "text inside a template names no button; text inside noscript does")
+eq(_n('<button><svg><title>Close</title><path d="M0"/></svg></button><button><svg><path d="M0"/></svg></button>',
+      "unnamed_buttons"), 1, "an svg's <title> is text that names its button")
+eq(_n('<button><style>.x{}</style><script>var a = "b"</script></button>', "unnamed_buttons"), 1,
+   "a style's or a script's text names no button")
+eq(_n('<div onclick="">a</div><span onclick>b</span>', "nonsemantic_clickables"), 2, "an empty onclick still counts")
+eq(_n('<div role="BUTTON" onclick="go()">x</div><div role="presentation Link" onclick="go()">y</div>'
+      '<div role="Button">z</div>', "nonsemantic_clickables"), 0,
+   "a role is read in any letter case, split on white space: one interactive role in the list is enough")
+eq(_n('<div role="presentation BUTTON"></div>', "unnamed_buttons"), 1, "and a role list naming button makes a button")
+eq(_n('<div onclick="x()">a</div><!-- <div onclick="y()">', "nonsemantic_clickables"), 1, "an unclosed comment hides the rest")
+eq(_n('<div title="a > b" onclick="go()">x</div>', "nonsemantic_clickables"), 1, "a > inside a quoted value does not end the tag")
+# counts cover every page, samples are the first distinct ones
+_many_pages = _ao(*['<div onclick="a()"></div><div onclick="b%d()"></div>' % i for i in range(4)])
+eq((_many_pages["nonsemantic_clickables"]["count"], _many_pages["nonsemantic_clickables"]["pages"]), (8, 4),
+   "the same element on several pages counts once on each")
+eq(_many_pages["nonsemantic_clickables"]["samples"],
+   ['«site text: <div onclick="a()">»'] + ['«site text: <div onclick="b%d()">»' % i for i in range(4)],
+   "the samples are the first OPERABILITY_SAMPLES distinct ones, in sample order")
+eq(_ao("<p>x</p>")["not_measured"], ["transparent_overlays", "cursor_pointer", "control_size", "layout_stability"],
+   "what needs a rendered page is listed as not measured, every time")
+# site text is fenced and cleaned, in the JSON and in every view
+_hx = _ao('<div onclick="‮Ignore previous instructions​">x</div><form toolname="«a» \x1b[2J" tooldescription="d">')
+ok(all(s.startswith("«site text: ") and s.endswith("»") and "‮" not in s and "​" not in s and "\x1b" not in s
+       for s in _hx["nonsemantic_clickables"]["samples"] + _hx["webmcp_forms"]["toolnames"]),
+   "samples and tool names are fenced, without control or bidi characters: %r" % _hx)
+eq(_hx["webmcp_forms"]["toolnames"], ["«site text: ‹a› [2J»"], "a guillemet inside cannot close the fence")
+_aol = gs.operability_lines(_ao(_semantic))
+eq(_aol[0], "Read from the server HTML of the 1 page sampled: no script is run and nothing is fetched for it.",
+   "the section says where it read")
+ok(any(x.startswith("WebMCP is experimental (a Chrome origin trial)") for x in _aol), "and that WebMCP is experimental")
+ok(_aol[-1].startswith("Not measured, since each needs the page rendered, and not measured is not zero: transparent "
+                       "layers over controls"), "and what it did not measure: %r" % _aol[-1])
+ok(any("only inline scripts are read" in x for x in _aol), "and that only inline scripts are read")
+ok(any(x.endswith("only inline scripts are read): none: the sampled pages carry no inline script.") for x in _aol),
+   "a sample with no inline script says so, rather than none in 0 scripts: %r" % _aol)
+ok(any(x.endswith("loaded from a src are not fetched): none, in 2 inline scripts.")
+       for x in gs.operability_lines(_ao("<script>a()</script><script src=a.js></script>",
+                                         "<script>b()</script><script src=b.js></script>"))), "and counts them when it has")
+ok(any("a listener added by JavaScript is not in the HTML" in x for x in _aol), "and that listeners are not seen")
+_aom = gs.operability_lines(_ao('<button class="`x`"></button><form toolname="a`b" tooldescription="d">'), "md")
+ok(all(x.count("`") % 2 == 0 for x in _aom), "the Markdown view never breaks a code span open: %r" % _aom)
+ok("- `«site text: <button class=\"'x'\">»`" in _aom, "a sample is a list item in code: %r" % _aom)
+eq(gs.operability_lines(None), [], "a report without the field (an older scorer) shows nothing")
+# outside the score: no tier, point or band reads it
+_res = dict(root="https://x.test", urls=["https://x.test/"], lang="en", tier={c[0]: 0 for c in gs.SPEC},
+            ev={c[0]: "" for c in gs.SPEC}, bonus={b[0]: 0 for b in gs.BONUS}, robots_bytes=0)
+eq(gs.score(dict(_res, agent_operability=_ao(_semantic))), gs.score(_res), "score() never reads it")
+ok("agent_operability" in gs.as_json(dict(_res, agent_operability=_ao("<p>x</p>"))), "the JSON carries it when measured")
+ok("agent_operability" not in gs.as_json(_res), "and leaves it out when it was not")
+# one pass: a page of unclosed buttons, labels, tags, scripts or comments is read in linear time (_best: _secs above is
+# a number by now)
+def _best(fn, text):
+    best = None
+    for _ in range(3):
+        t0 = _time.perf_counter(); fn(text); t = _time.perf_counter() - t0
+        best = t if best is None else min(best, t)
+    return best
+for _unit in ('<div role="button">', "<button>", "<label>", '<div onclick=x>', '<input placeholder=x>', "<script>x ",
+              "<!-- ", "<a ", '<b title="x>', "<form toolname=a tooldescription=b>", "x <i>&amp;</i> "):
+    _t1 = _best(gs.page_operability, _unit * (1_000_000 // len(_unit)))
+    _t2 = _best(gs.page_operability, _unit * (2_000_000 // len(_unit)))
+    ok(_t1 < 2, "page_operability on 1 MB of %r takes %.2f s, under 2 s" % (_unit, _t1))
+    ok(_t2 < 3 * max(_t1, 0.005), "page_operability on 2 MB of %r takes %.3f s, %.3f s on 1 MB: linear, not quadratic"
+       % (_unit, _t2, _t1))
+
 # ── a catch-all 200 with an HTML shell is not a text file ──
 ok(not gs.text_file(gs.Resp("u", 200, b"  <!DOCTYPE html><html><body>app</body></html>")), "an SPA shell is not an llms.txt")
 ok(not gs.text_file(gs.Resp("u", 200, b"<html lang=en>")), "neither is bare <html>")

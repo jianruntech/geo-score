@@ -103,6 +103,9 @@ def main(path, annotate, baseline=None):
     acc = gs.access_lines(d.get("access"), "md", gs.shown_origin(url), start=url)
     if acc:
         lines += ["", "### Outside the score (observed, never scored)", ""] + acc
+    ops = gs.operability_lines(d.get("agent_operability"), "md")
+    if ops:
+        lines += ["", "### AI agent operability (measured, not scored)", ""] + ops
     lines += ["", "— means the CLI cannot observe the check; it leaves the denominator instead of scoring 0.",
               "Scored against the open [AIV rubric %s](https://github.com/jianruntech/geo-score/blob/main/rubric/%s.md)."
               % (d["rubric_version"], d["rubric_version"]), ""]

@@ -1,0 +1,76 @@
+{
+  "_normalised": 41,
+  "_band": "Early",
+  "_gate_capped": false,
+  "_lang": "en",
+  "_sample_source": "sitemap",
+  "_sampled": [
+    "/",
+    "/book.html",
+    "/shop.html"
+  ],
+  "_robots_paths": {
+    "robots_txt": "read",
+    "checked": 3,
+    "blocked": 0,
+    "read_differently": 0
+  },
+  "_server_links": {
+    "pages_searched": 3,
+    "home_links": 2,
+    "other_sampled": 2,
+    "home_links_to_sampled": 2,
+    "sitemap_urls": 2,
+    "sitemap_urls_linked": 2
+  },
+  "_hreflang": {
+    "pages_searched": 3,
+    "pages_with_hreflang": 0,
+    "annotations": 0,
+    "pages_with_link_header": 0,
+    "no_self_reference": 0,
+    "invalid_codes": 0,
+    "duplicate_codes": 0,
+    "not_absolute": 0,
+    "other_host": 0,
+    "pairs_checked": 0,
+    "one_way": 0,
+    "targets_not_fetched": 0
+  },
+  "_agent_operability": {
+    "pages_read": 3,
+    "webmcp_forms": 1,
+    "webmcp_inline_tools": 2,
+    "nonsemantic_clickables": 1,
+    "unlabeled_controls": 1,
+    "unnamed_buttons": 1
+  },
+  "_notes": {
+    "_agent_operability": "Measured, never scored. The homepage's controls are all real and named (a search form, a labelled select, a button named by aria-label, one by its image's alt, a submit input with a value, a hidden input): nothing there counts. The shop page counts one clickable div and not the div with role=button beside it, one field named only by its placeholder and not the one inside a label or the two honeypots, and one icon-only button and not the one with aria-label. The booking page has one form with toolname and tooldescription (the one without a description is not a tool) and two registerTool calls in inline scripts, document.modelContext and navigator.modelContext; its external script is not fetched. Served without what sits between <!--ops--> and <!--/ops-->, every tier, the score and the band are the same."
+  },
+  "g.robots": 5,
+  "g.reachable": 5,
+  "g.ssr": 5,
+  "p1.sitemap": 4,
+  "p1.llms-txt": 0,
+  "p1.organization": 3,
+  "p1.breadcrumb": null,
+  "p1.page-type": 0,
+  "p2.answer-passages": 9,
+  "p2.question-intent": 0,
+  "p2.freshness": 0,
+  "p2.sourced-stats": 3,
+  "p2.named-author": 0,
+  "p3.listings": null,
+  "p3.mentions": null,
+  "p3.knowledge-graph": 0,
+  "p3.sameas": 0,
+  "p3.video": 0,
+  "p4.answer-shape": 0,
+  "p4.question-coverage": null,
+  "p4.cn-engines": null,
+  "b.llms-full": 0,
+  "b.ai-txt": 0,
+  "b.geo-link": 0,
+  "b.speakable": 0
+}

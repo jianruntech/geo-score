@@ -39,7 +39,10 @@ tool, or a new rubric version, and a changelog entry that says what to change.
 written into the report JSON. `elapsed_s` in the report (since 1.5.0) describes the run, not the site: it
 depends on the machine and network that ran the score, it may be absent, and `diff` never compares it. `access`
 (the observations under "Outside the score": pages robots.txt blocks, links in the server HTML, and hreflang
-annotations) is never part of the score: no tier, point or band reads it, it may be absent, and `diff` never compares it. The
+annotations) is never part of the score: no tier, point or band reads it, it may be absent, and `diff` never compares it.
+`agent_operability` (the section "AI agent operability (measured, not scored)": WebMCP tools and the controls a browser
+agent reads, from the sampled pages' HTML) is a measurement on the same terms: no tier, point, band, cap or badge reads
+it, it may be absent, and `diff` and `--assert` never read it. The
 flags, subcommands and exit codes `--help` lists are contracts; its wording, examples and layout are not.
 
 Not contracts: the Python functions inside `geo_score.py` and `geo_watch.py` (`run`, `score`,

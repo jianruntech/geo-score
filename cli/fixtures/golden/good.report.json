@@ -282,5 +282,40 @@
       "targets_not_fetched": 0,
       "not_read": 0
     }
+  },
+  "agent_operability": {
+    "pages_read": 8,
+    "webmcp_forms": {
+      "count": 0,
+      "pages": 0,
+      "toolnames": []
+    },
+    "webmcp_inline_tools": {
+      "count": 0,
+      "pages": 0,
+      "inline_scripts": 32,
+      "external_scripts": 0
+    },
+    "nonsemantic_clickables": {
+      "count": 0,
+      "pages": 0,
+      "samples": []
+    },
+    "unlabeled_controls": {
+      "count": 0,
+      "pages": 0,
+      "samples": []
+    },
+    "unnamed_buttons": {
+      "count": 0,
+      "pages": 0,
+      "samples": []
+    },
+    "not_measured": [
+      "transparent_overlays",
+      "cursor_pointer",
+      "control_size",
+      "layout_stability"
+    ]
   }
 }

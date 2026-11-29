@@ -54,6 +54,7 @@ site, not whether they *do*.
    - the "Biggest gaps" lines exactly as the CLI printed them, with what the next tier needs;
    - every check, including the ones that passed (a list of failures alone reads as a sales document);
    - the checks that left the denominator and why, and the sampled URLs;
+   - the AI agent operability section, headed as measured and not scored, read as the next section says;
    - one closing line: readiness says whether engines can cite the site, not whether they do, and it predicts no
      traffic, ranking or revenue.
 
@@ -67,6 +68,31 @@ site, not whether they *do*.
 
    It prints what changed, check by check. One site's score moves within about plus or minus 5 between runs, because
    the sample and the network move; read a smaller change as noise unless a check's tier changed.
+
+## Reading the AI agent operability section
+
+The report ends with **AI agent operability (measured, not scored)**, `agent_operability` in the JSON: what a browser
+agent can operate on the sampled pages, read from their server HTML. It is not part of the score. Never add it to the
+score, the band or the gaps, and never call a count a failed check.
+
+- **Read each count as places to look.** Each reading gives a count over the sampled pages, how many pages it is on,
+  and the first samples, the elements' opening tags quoted as site text. A header button on every page counts once on
+  each.
+- **Say what it cannot see.** A listener added by JavaScript, a tool an external script registers (the report says how
+  many scripts were not fetched), and the readings in `not_measured` (transparent layers over controls,
+  `cursor: pointer`, the size of controls, layout stability), which need the page rendered. Report those as not
+  measured, never as zero or as passing.
+- **Suggest semantic HTML, in plain words.** When the user asks what to change, describe it, and write no markup: a
+  clickable element that is not a real control can become a real button or link, or carry a role and be reachable by
+  keyboard; a form field needs a label tied to it, since a placeholder is not a label; an icon-only button needs a name
+  a screen reader would read. These are the changes that make a page usable with assistive technology, and an agent
+  that reads the accessibility tree reads the same names.
+- **WebMCP is optional and experimental.** `webmcp_forms` and `webmcp_inline_tools` count WebMCP tools, a standard in a
+  Chrome origin trial. Mention it only as optional and experimental; a site without WebMCP tools has no gap here. If
+  the user does try a WebMCP form, labels still matter: Chrome's documentation says the browser describes a form field
+  from its label when the field has no description of its own.
+- **Promise nothing.** These readings say whether the markup names its controls, not whether an agent completes a
+  task on the site.
 
 ## What it leaves in the repository
 

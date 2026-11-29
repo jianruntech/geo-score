@@ -375,6 +375,44 @@ and its counts cover them all. A page's path, a robots.txt pattern and an hrefla
 the terminal report quotes them as `«site text: …»`, as evidence quotes a page, and the Markdown views as code, cut at
 120 characters; a code or href is shown with spaces, control characters and backticks percent-encoded.
 
+## AI agent operability
+
+After **Outside the score** the report has a section headed **AI agent operability (measured, not scored)**: what a
+browser agent can operate on the sampled pages, read from their server HTML. An agent in a browser reads a page through
+screenshots, the DOM and the accessibility tree; the readings here are the ones the markup alone shows, and the
+WebMCP tools ([Chrome's WebMCP documentation](https://developer.chrome.com/docs/ai/webmcp)) a page declares. It is never
+scored: no tier, point, band, cap, badge, `diff` or `--assert` reads it, and rubric v1.1 keeps WebMCP out of the score
+([calibration record](../rubric/calibration-v1.1.md), item 5). Nothing is fetched for it and no script is run. The JSON
+report carries it in its optional `agent_operability` field ([`schema/report.v2.json`](../schema/report.v2.json)), the
+MCP `score_site` summary and the Action's job summary show the same lines, and `--brief` leaves them out.
+
+- **WebMCP tools declared on forms** (`webmcp_forms`): `<form>` elements whose `toolname` and `tooldescription` are both
+  non-empty, with the first 10 names.
+- **WebMCP tools registered in inline scripts** (`webmcp_inline_tools`): how many times `modelContext.registerTool(`
+  appears, as written (`document.modelContext.registerTool(`, or the older `navigator.modelContext.registerTool(`), in
+  the scripts without a `src`. A script loaded from a `src` is not fetched, and the report says how many there are: a
+  tool one of them registers is not seen. WebMCP is an experimental standard, in a Chrome origin trial.
+- **Clickable elements without an interactive role** (`nonsemantic_clickables`): `div`, `span`, `li`, `td`, `img` and
+  `p` elements with an `onclick` attribute, empty or not, whose `role` (in any letter case, a list split on white
+  space) names none of button, link, menuitem, tab, checkbox, radio, switch and option. A listener added by JavaScript
+  is not in the HTML, so only `onclick` attributes are counted.
+- **Form fields without a name** (`unlabeled_controls`): `input`, `select` and `textarea` elements with no `<label for>`
+  naming their id, no `<label>` around them, and no non-empty `aria-label`, `aria-labelledby` or `title`. A placeholder
+  is not a name. Inputs of type hidden, submit, button, reset and image are left out, and so are honeypots: a field
+  with `aria-hidden="true"`, or with `tabindex="-1"` and `autocomplete="off"`.
+- **Buttons without a name** (`unnamed_buttons`): `<button>` elements, elements with `role="button"` and inputs of type
+  submit or button with no text inside (an svg's `<title>` is text; a script's, a style's or a template's is not), no
+  `aria-label`, `aria-labelledby` or `title`, no image inside with an `alt` (an image with `role="button"` is named by
+  its own `alt`) and, for an input, no `value`. An attribute of white space alone is empty.
+- **Not measured** (`not_measured`): transparent layers over controls, `cursor: pointer` on clickable elements, the size
+  of controls and layout stability need the page rendered. They are listed as not measured, never as zero.
+
+Comments, scripts and styles are not read as markup; the elements inside a template or noscript count. Each reading
+gives a count over every sampled page (a header button on every page counts once on each), how many pages it is on, and
+its first 5 distinct samples: the element's opening tag, cut at 120 characters and quoted as `«site text: …»` in the
+terminal and the JSON, as code in the Markdown views. Read a count as a list of places to look, not a grade: an agent
+may still operate a page that a static read flags, or fail on one it does not.
+
 ## Watch
 
 Levels 2 and 3 live in `geo_watch.py`, which must sit next to `geo_score.py`. They ask the AI

@@ -309,6 +309,35 @@ CLI 和一个细心的人判断不一致时，以人为准，量表是裁判。�
 hreflang 代码和 href 是网站自己的文字：终端报告像引用证据那样写成 `«site text: …»`，Markdown 视图写成代码，都截到 120 个字符；
 代码和 href 里的空格、控制字符和反引号按百分号编码显示。
 
+## AI 代理可操作性
+
+报告在 **Outside the score** 之后还有一节，标题是 **AI agent operability (measured, not scored)**：从抽样页面的服务端 HTML 读出浏览器里的
+AI 代理能操作哪些东西。浏览器里的代理靠截图、DOM 和无障碍树读页面；这里列的是只看标记就能读出的几项，以及页面声明的 WebMCP 工具
+（[Chrome 的 WebMCP 文档](https://developer.chrome.com/docs/ai/webmcp)）。这一节从不计分：任何一档、分数、档位、封顶、徽章、`diff` 和
+`--assert` 都不读它，量表 v1.1 也把 WebMCP 排除在分数之外（[校准记录](../rubric/calibration-v1.1.zh-CN.md)第 ⑤ 条）。不为它多发请求，
+也不运行任何脚本。JSON 报告放在可选字段 `agent_operability` 里（[`schema/report.v2.json`](../schema/report.v2.json)），MCP
+`score_site` 摘要和 Action 的 job summary 显示同样的内容，`--brief` 不显示。
+
+- **在表单上声明的 WebMCP 工具**（`webmcp_forms`）：`toolname` 和 `tooldescription` 都不为空的 `<form>`，列出前 10 个工具名。
+- **在内联脚本里注册的 WebMCP 工具**（`webmcp_inline_tools`）：没有 `src` 的脚本里，按原样出现 `modelContext.registerTool(` 的次数
+  （`document.modelContext.registerTool(`，或旧写法 `navigator.modelContext.registerTool(`）。带 `src` 的外部脚本不抓取，报告写明有几个：
+  它们注册的工具看不见。WebMCP 是实验中的标准，处在 Chrome 的 origin trial 阶段。
+- **没有可交互 role 的可点击元素**（`nonsemantic_clickables`）：带 `onclick` 属性（空值也算）的 `div`、`span`、`li`、`td`、`img` 和 `p`，
+  而且它的 `role`（不分大小写，按空格拆开）里没有 button、link、menuitem、tab、checkbox、radio、switch、option 中的任何一个。用
+  JavaScript 绑定的监听器不在 HTML 里，所以只统计 `onclick` 属性。
+- **没有名称的表单控件**（`unlabeled_controls`）：既没有 `<label for>` 指向它的 id、也没有被 `<label>` 包着、也没有非空的 `aria-label`、
+  `aria-labelledby` 或 `title` 的 `input`、`select` 和 `textarea`。placeholder 不算名称。type 为 hidden、submit、button、reset、image 的
+  input 不计入，蜜罐也不计入：带 `aria-hidden="true"` 的控件，或者同时带 `tabindex="-1"` 和 `autocomplete="off"` 的控件。
+- **没有名称的按钮**（`unnamed_buttons`）：`<button>`、带 `role="button"` 的元素，以及 type 为 submit 或 button 的 input，里面没有文字
+  （svg 里 `<title>` 的字算文字，script、style、template 里的字不算），没有 `aria-label`、`aria-labelledby` 或 `title`，里面的图片没有
+  `alt`（带 `role="button"` 的图片，自己的 `alt` 就是名称），input 还没有 `value`。只有空白的属性值算空。
+- **未测量**（`not_measured`）：盖在控件上的透明层、可点击元素的 `cursor: pointer`、控件大小和布局稳定，都要渲染页面才能测。
+  它们列为未测量，从不当作 0。
+
+注释、script 和 style 不当作标记读；template 和 noscript 里的元素照样计入。每一项给出全部抽样页面上的数量（每页都有的页头按钮，每页算一次）、
+出现在几个页面上，以及最先出现的 5 个不重复样本：元素的开始标签，截到 120 个字符，终端和 JSON 里写成 `«site text: …»`，Markdown 视图里写成代码。
+数量是该去看的地方，不是评分：静态读取标出来的页面，代理也许照样能操作；没标出来的，代理也可能卡住。
+
 ## <a id="watch"></a>第二、三级：实测与追踪
 
 第二、三级在 `geo_watch.py` 里，它必须和 `geo_score.py` 放在同一个目录。它们用你自己的 Key（从环境变量读取，从不写到磁盘），

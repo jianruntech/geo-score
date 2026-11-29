@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Book a table | Ovenmark</title>
+<meta property="og:site_name" content="Ovenmark">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Organization", "name": "Ovenmark", "url": "{{ORIGIN}}/"}
+</script>
+</head>
+<body>
+<header>
+<nav><a href="/">Ovenmark</a> <a href="/shop.html">Shop</a> <a href="/book.html">Book a table</a></nav>
+</header>
+<main>
+<h1>Book a table</h1>
+<p>The cafe at the back of the bakery seats a handful of tables, and a booking holds one for an hour with a fresh loaf of the day on it.</p>
+<div class="fixture-note">This block is part of a test fixture. It exists so that the page carries enough server-rendered prose for the rendering check to treat it as a real content page rather than a stub. It describes nothing and promises nothing, and it names no person and carries no figure or timestamp, so that it cannot change how the freshness, byline or statistics checks read the page. Readers of the fixture can skip it; the scorer counts its words and nothing more, which is exactly what this block is for, and why it sits in a plain division rather than a paragraph, a list or a heading.</div>
+<!--ops-->
+<form toolname="bookTable" tooldescription="Book a table at the bakery cafe for a day and a party size." action="/book">
+<label for="day">Day</label>
+<input id="day" name="day" type="date">
+<label for="party">Party size</label>
+<input id="party" name="party" type="number">
+<button type="submit">Book</button>
+</form>
+<form toolname="incomplete" action="/later"></form>
+<script>
+document.modelContext.registerTool({name: "openingHours", description: "When the bakery is open on a given day.", inputSchema: {type: "object", properties: {}}, execute: async () => "Open every morning"});
+</script>
+<script>
+if (navigator.modelContext) {
+  navigator.modelContext.registerTool({name: "loavesToday", description: "The loaves baked today.", inputSchema: {type: "object", properties: {}}, execute: async () => "Rye and sourdough"});
+}
+</script>
+<script src="/assets/tools.js"></script>
+<!--/ops-->
+</main>
+<footer>
+<p>Ovenmark, a neighbourhood bakery.</p>
+</footer>
+</body>
+</html>

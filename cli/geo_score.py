@@ -13,8 +13,8 @@ Levels 2 and 3 live in geo_watch.py next to this file.
 No dependencies. Python 3.8+. Reads only public URLs.
 Rubric: https://github.com/jianruntech/geo-score
 """
-import argparse, concurrent.futures as cf, datetime, fnmatch, hashlib, html, io, json, os, re, sys, textwrap, threading
-import time, zlib
+import argparse, bisect, concurrent.futures as cf, datetime, fnmatch, hashlib, html, io, json, os, re, sys, textwrap
+import threading, time, zlib
 from collections import Counter
 import http.client, ipaddress, socket, urllib.error, urllib.parse, urllib.request
 try:
@@ -2624,6 +2624,199 @@ def hreflang(pages, hosts):
             "targets_not_fetched": len(not_fetched), "not_read": not_read}
 
 
+# ── outside the score: AI agent operability ──
+# What a browser agent can operate on the sampled pages, read from their static HTML: the readings web.dev's guidance on
+# sites for AI agents names that markup alone shows (real controls, or a role; labels tied to inputs; buttons with a
+# name), and WebMCP tools (Chrome's WebMCP documentation, a Chrome origin trial). Measured, never scored: rubric v1.1
+# keeps WebMCP out of the score (rubric/calibration-v1.1.md, item 5), and no tier, point or band reads any of it. It
+# reads the pages the run already has: nothing is fetched and no script is run, so a listener bound in JavaScript, or a
+# tool an external script registers, is not seen. What needs a rendered page is listed as not measured, never as zero.
+OPERABILITY_SAMPLES = 5         # samples a reading lists: the first distinct ones, in sample order
+OPERABILITY_TOOLNAMES = 10      # WebMCP form tool names listed: the first distinct ones, in sample order
+OPERABILITY_SNIPPET = 120       # characters of an element's opening tag a sample quotes
+INTERACTIVE_ROLES = frozenset("button link menuitem tab checkbox radio switch option".split())
+CLICK_HOSTS = frozenset("div span li td img p".split())
+# input types that need no label: not filled in (hidden) or named by their value or alt (the buttons)
+UNLABELED_SKIP_TYPES = frozenset("hidden submit button reset image".split())
+VOID_TAGS = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+# what a static fetch cannot see: each needs the page rendered. Not measured, which is never a zero
+OPERABILITY_NOT_MEASURED = ("transparent_overlays", "cursor_pointer", "control_size", "layout_stability")
+NOT_MEASURED_WORDS = {"transparent_overlays": "transparent layers over controls",
+                      "cursor_pointer": "cursor: pointer on clickable elements",
+                      "control_size": "the size of controls", "layout_stability": "layout stability"}
+# a comment, or an element whose content is not markup (a script, a style). A template's and a noscript's content is
+# read as markup: the controls in it count, though text inside a template names no button
+_OPS_SKIP = re.compile(r"<!--|<(script|style)(?=[\s/>])", re.I)
+_ANY_TAG = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)")
+# counted as written: document.modelContext.registerTool( and the older navigator.modelContext.registerTool( both hold
+# it; modelContext?.registerTool( does not, nor a call with white space inside it
+REGISTER_TOOL = "modelContext.registerTool("
+_OPS_TAGS = frozenset("form label input select textarea button img".split())
+
+
+def _ops_split(h):
+    """(markup, inline scripts, external scripts) of one page, in one pass: the page without its comments, scripts
+    and styles; the text of each inline script (every <script> without src, whatever its type); and how many scripts
+    load from a src, which are not fetched. An element or comment that is never closed hides the rest of the page."""
+    out, scripts, external, i, low = [], [], 0, 0, None
+    while True:
+        m = _OPS_SKIP.search(h, i)
+        if not m:
+            out.append(h[i:])
+            break
+        out.append(h[i:m.start()])
+        if not m.group(1):
+            end = h.find("-->", m.end())
+            if end < 0:
+                break
+            out.append(" ")
+            i = end + 3
+            continue
+        if low is None:
+            low = _lower(h)
+        name = m.group(1).lower()
+        gt = _TAG_REST.match(h, m.end()).end()
+        if gt >= len(h):
+            break
+        end = low.find("</" + name, gt + 1)
+        if name == "script":
+            if "src" in tag_attrs(h[m.end():gt]):
+                external += 1
+            else:
+                scripts.append(h[gt + 1:end] if end >= 0 else h[gt + 1:])
+        if end < 0:
+            break
+        out.append(" ")
+        close = h.find(">", end)
+        if close < 0:
+            break
+        i = close + 1
+    return "".join(out), scripts, external
+
+
+def _ops_named(attrs):
+    """True when an element's own attributes give it an accessible name: aria-label, aria-labelledby or title."""
+    return any(attrs.get(k, "").strip() for k in ("aria-label", "aria-labelledby", "title"))
+
+
+def page_operability(h):
+    """The AI agent operability readings of one page's HTML (agent_operability() sums them), in one pass over its
+    markup: {reading: [count, first distinct samples]} for the form tool names, the clickables, the unlabeled controls
+    and the unnamed buttons, and the inline-script readings as counts. A sample is the element's opening tag, quoted as
+    site text."""
+    markup, scripts, external = _ops_split(h)
+    low, n = _lower(markup), len(markup)
+    found = {k: [0, []] for k in ("forms", "clickables", "unlabeled", "unnamed")}
+
+    def note(kind, raw, cap=OPERABILITY_SAMPLES, chars=OPERABILITY_SNIPPET):
+        f = found[kind]
+        f[0] += 1
+        if len(f[1]) < cap:
+            s = site_text(raw, chars)
+            if s not in f[1]:
+                f[1].append(s)
+    label_for, controls, buttons, events, stacks = set(), [], [], [], {}
+    labels = templates = open_buttons = i = text_from = 0
+    while True:
+        m = _ANY_TAG.search(markup, i)
+        at = m.start() if m else n
+        # text inside a button, outside a template: one position for each run of it, which a button's content range is
+        # searched for. An svg's <title> is text like any other
+        if open_buttons and not templates and at > text_from and html.unescape(markup[text_from:at]).strip():
+            events.append(text_from)
+        if not m:
+            break
+        gt = _TAG_REST.match(markup, m.end()).end()
+        if gt >= n:
+            break
+        name = m.group(2).lower()
+        i = text_from = gt + 1
+        if m.group(1):
+            if name == "label":
+                labels = max(0, labels - 1)
+            elif name == "template":
+                templates = max(0, templates - 1)
+            stack = stacks.get(name)
+            if stack:
+                k = stack.pop()
+                if k is not None:
+                    buttons[k][4] = m.start()
+                    open_buttons -= 1
+            continue
+        a = m.end()
+        attrs = tag_attrs(markup[a:gt]) if (name in _OPS_TAGS or low.find("onclick", a, gt) >= 0
+                                             or low.find("role", a, gt) >= 0) else {}
+        roles = set(attrs.get("role", "").lower().split())
+        button = None
+        if name == "form":
+            tool = attrs.get("toolname", "").strip()
+            if tool and attrs.get("tooldescription", "").strip():
+                note("forms", tool, OPERABILITY_TOOLNAMES, 64)
+        elif name == "label":
+            labels += 1
+            if attrs.get("for"):
+                label_for.add(attrs["for"])
+        elif name == "template":
+            templates += 1
+        elif name == "img" and open_buttons and attrs.get("alt", "").strip():
+            events.append(m.start())
+        if name in ("input", "select", "textarea"):
+            kind = attrs.get("type", "").strip().lower() if name == "input" else ""
+            if kind in ("submit", "button"):
+                buttons.append([m.start(), gt, _ops_named(attrs) or bool(attrs.get("value", "").strip()), None, None])
+            elif kind not in UNLABELED_SKIP_TYPES and not (
+                    attrs.get("aria-hidden", "").strip().lower() == "true"
+                    or (attrs.get("tabindex", "").strip() == "-1" and attrs.get("autocomplete", "").strip().lower() == "off")):
+                # a honeypot (hidden from assistive technology, or out of the tab order with autofill off) is not a field
+                controls.append((attrs.get("id"), labels > 0 or _ops_named(attrs), m.start(), gt))
+        elif name == "button" or "button" in roles:
+            named = _ops_named(attrs) or (name == "img" and bool(attrs.get("alt", "").strip()))
+            button = len(buttons)
+            buttons.append([m.start(), gt, named, gt + 1, n])
+            open_buttons += 1
+        if name in CLICK_HOSTS and "onclick" in attrs and not roles & INTERACTIVE_ROLES:
+            note("clickables", markup[m.start():gt + 1])
+        if name not in VOID_TAGS:
+            stacks.setdefault(name, []).append(button)
+        elif button is not None:
+            buttons[button][4] = gt + 1
+            open_buttons -= 1
+    for ident, named, start, end in controls:
+        if not named and not (ident and ident in label_for):
+            note("unlabeled", markup[start:end + 1])
+    for start, end, named, inside, until in buttons:
+        if not named and inside is not None:
+            j = bisect.bisect_left(events, inside)
+            named = j < len(events) and events[j] < until
+        if not named:
+            note("unnamed", markup[start:end + 1])
+    found["inline_tools"] = sum(s.count(REGISTER_TOOL) for s in scripts)
+    found["inline_scripts"], found["external_scripts"] = len(scripts), external
+    return found
+
+
+def agent_operability(pages):
+    """The report's `agent_operability` (schema/report.v2.json): page_operability() over the sampled pages' HTML, in
+    sample order, summed. Counts cover every page; samples and tool names are the first distinct ones. Never scored."""
+    per = [page_operability(h) for h in pages]
+
+    def reading(kind, key="samples", cap=OPERABILITY_SAMPLES):
+        firsts = []
+        for p in per:
+            firsts += [s for s in p[kind][1] if s not in firsts]
+        return {"count": sum(p[kind][0] for p in per), "pages": sum(1 for p in per if p[kind][0]), key: firsts[:cap]}
+    return {"pages_read": len(per),
+            "webmcp_forms": reading("forms", "toolnames", OPERABILITY_TOOLNAMES),
+            "webmcp_inline_tools": {"count": sum(p["inline_tools"] for p in per),
+                                    "pages": sum(1 for p in per if p["inline_tools"]),
+                                    "inline_scripts": sum(p["inline_scripts"] for p in per),
+                                    "external_scripts": sum(p["external_scripts"] for p in per)},
+            "nonsemantic_clickables": reading("clickables"),
+            "unlabeled_controls": reading("unlabeled"),
+            "unnamed_buttons": reading("unnamed"),
+            "not_measured": list(OPERABILITY_NOT_MEASURED)}
+
+
 def shown_origin(root):
     """The scheme and host of a report's target, as shown_url() writes them, so a view can list a page by its path."""
     try:
@@ -2868,6 +3061,57 @@ def clip(s, n):
         return s
     out = s[:n - 1] + "…"
     return out + "»" if out.rfind("«") > out.rfind("»") else out
+
+
+def operability_lines(ao, fmt="text"):
+    """The report's `agent_operability` as lines of plain text or Markdown, the same in every view: what each reading
+    found, its first samples, and what a static fetch does not measure. Never part of the score."""
+    if not ao:
+        return []
+    md = fmt == "md"
+    # samples and tool names are site text, fenced already; Markdown shows them as code, so markup is not rendered
+    show = (lambda s: "`%s`" % str(s).replace("`", "'")) if md else str
+    many = lambda k, word: "%d %s%s" % (k, word, "" if k == 1 else "s")
+
+    def found(b, word):
+        return "none" if not b["count"] else "%s on %s" % (many(b["count"], word), many(b["pages"], "page"))
+
+    def rows(b, head, word):
+        # "Head: none." or "Head: 3 on 2 pages:" and the first samples, one a row
+        if not b["samples"]:
+            return [head + ": %s." % found(b, word)]
+        rest = ["- " + show(s) for s in b["samples"]] if md else ["  " + show(s) for s in b["samples"]]
+        return [head + ": %s:" % found(b, word)] + ([""] if md else []) + rest + ([""] if md else [])
+    out = ["Read from the server HTML of the %s sampled: no script is run and nothing is fetched for it."
+           % many(ao["pages_read"], "page")]
+    f = ao["webmcp_forms"]
+    out.append("WebMCP tools declared on forms (a form with toolname and tooldescription): %s%s." % (
+        found(f, "form"), ", named " + ", ".join(show(t) for t in f["toolnames"]) if f["toolnames"] else ""))
+    t = ao["webmcp_inline_tools"]
+    ext, inline = t.get("external_scripts") or 0, t.get("inline_scripts") or 0
+    out.append("WebMCP tools registered in inline scripts (calls written as modelContext.registerTool(; only inline scripts are "
+               "read%s): %s." % (
+                   ", and the %s loaded from a src %s not fetched" % (many(ext, "script"), "is" if ext == 1 else "are")
+                   if ext else "", "%s, in %s" % (found(t, "call"), many(inline, "inline script")) if inline
+                   else "none: the sampled pages carry no inline script"))
+    out.append("WebMCP is experimental (a Chrome origin trial), and rubric v1.1 does not score it.")
+    out += rows(ao["nonsemantic_clickables"], "Clickable elements without an interactive role (an onclick attribute on a "
+                "div, span, li, td, img or p; a listener added by JavaScript is not in the HTML)", "element")
+    out += rows(ao["unlabeled_controls"], "Form fields without a name (no label, aria-label, aria-labelledby or title; a "
+                "placeholder is not one; hidden fields and honeypots left out)", "field")
+    out += rows(ao["unnamed_buttons"], "Buttons without a name (no text, aria-label, aria-labelledby, title, value, or "
+                "alt on an image inside)", "button")
+    out.append("Not measured, since each needs the page rendered, and not measured is not zero: %s." % ", ".join(
+        NOT_MEASURED_WORDS.get(k, k) for k in ao.get("not_measured") or OPERABILITY_NOT_MEASURED))
+    if md:
+        # each sentence its own paragraph, as access_lines() does; a list keeps its items together
+        spaced = []
+        for ln in out:
+            if spaced and ln and spaced[-1] and not (ln.startswith("- ") and spaced[-1].startswith("- ")):
+                spaced.append("")
+            spaced.append(ln)
+        out = spaced
+    return out
 
 def scope_of(base):
     """A site can live under a path — a project page, a docs subtree, a country folder.
@@ -3751,6 +3995,8 @@ def run(base, sample=8, verbose=False, urls=None, *, timeout=None):
     # ── outside the score: hreflang annotations on the same pages, in their HTML and their Link headers ──
     access = {"robots_paths": rp, "server_links": server_links(home, searched, list(live), linked_sitemap, site, scope),
               "hreflang": hreflang(searched, site)}
+    # ── outside the score: AI agent operability, read from the sampled pages' HTML; nothing is fetched for it ──
+    operability = agent_operability([r.text for r in live.values()])
 
     landed = next((r.url for u, r in sorted(live.items()) if r.url), root)
     # one last pass: whatever a page managed to put into a string, no control or bidi character leaves here
@@ -3758,7 +4004,7 @@ def run(base, sample=8, verbose=False, urls=None, *, timeout=None):
     landed = _UNSAFE.sub("", landed) if isinstance(landed, str) else landed
     return dict(root=root, landed=landed, urls=list(live), sample_source=sample_source, tier=tier, ev=ev, bonus=bon,
                 lang=audience_language(langs_of.values()), robots_bytes=len(rb.body), sampled=sampled, access=access,
-                elapsed_s=round(time.monotonic() - started, 1))
+                agent_operability=operability, elapsed_s=round(time.monotonic() - started, 1))
 
 # ── scoring & output ───────────────────────────────────────────────────────
 def score(res):
@@ -4037,6 +4283,14 @@ def report(res, args):
             text = "    " + ln if ln.startswith(" ") else textwrap.fill(ln, W + 20, initial_indent="  ",
                                                                          subsequent_indent="    ")
             print("%s%s%s" % (c.dim, text, c.r))
+    ops = operability_lines(res.get("agent_operability"))
+    if ops:
+        print()
+        print("  %sAI agent operability%s %s(measured, not scored)%s" % (c.b, c.r, c.grey, c.r))
+        for ln in ops:
+            text = "    " + ln if ln.startswith(" ") else textwrap.fill(ln, W + 20, initial_indent="  ",
+                                                                         subsequent_indent="    ")
+            print("%s%s%s" % (c.dim, text, c.r))
     print()
     print("  %sFull rubric and what each tier means:%s" % (c.grey, c.r))
     print("  %s%s%s" % (c.brass, RUBRIC_URL, c.r))
@@ -4066,7 +4320,8 @@ def as_json(res):
                   for bid, bname, bpts in BONUS],
         notes=["Scored by the geo-score CLI, which measures what a static fetch can observe. "
                "Checks needing off-site search or human judgement left the denominator."] + sample_notes(res),
-        **({"access": res["access"]} if res.get("access") else {}))
+        **({"access": res["access"]} if res.get("access") else {}),
+        **({"agent_operability": res["agent_operability"]} if res.get("agent_operability") else {}))
 
 RUBRIC_URL = "https://github.com/jianruntech/geo-score/blob/v%s/rubric/%s.md" % (__version__, RUBRIC)
 # GitHub heading anchors in rubric/v1.1.md; test_geo_score.py checks every one still exists

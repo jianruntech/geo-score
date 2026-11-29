@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+### 新增
+- **AI 代理可操作性：只测量，从不计分。** 报告在「Outside the score」之后新增一节 **AI agent operability (measured, not
+  scored)**，JSON 新增可选字段 `agent_operability`（`schema/report.v2.json`）：从抽样页面的服务端 HTML 读出浏览器里的 AI 代理能操作哪些东西。
+  统计这几项：在表单上声明的 WebMCP 工具（`toolname` 和 `tooldescription` 都不为空的 `<form>`，列出工具名）；内联脚本里按原样出现的
+  `modelContext.registerTool(`（`document.modelContext`，或旧写法 `navigator.modelContext`），带 `src` 的外部脚本不抓取，报告写明有几个；
+  带 `onclick` 属性、又没有可交互 role 的 `div`、`span`、`li`、`td`、`img` 和 `p`；没有可访问名称的表单控件（没有对上的 label，也没有
+  `aria-label`、`aria-labelledby` 或 `title`；placeholder 不算名称，隐藏字段和蜜罐不计入）；以及没有名称的按钮。每一项给出全部抽样页面上的
+  数量、出现在几个页面上，以及最先出现的几个样本：元素的开始标签，作为网站文字引用。用 JavaScript 绑定的监听器不在 HTML 里，所以看不见；
+  需要渲染页面才能测的几项（盖在控件上的透明层、`cursor: pointer`、控件大小、布局稳定）列为未测量，从不当作 0。这是测量，从不计分：
+  任何一档、分数、档位、封顶、徽章、`diff` 和 `--assert` 都不读它，量表 v1.1 和排行榜不变，量表也把 WebMCP 排除在分数之外
+  （rubric/calibration-v1.1.zh-CN.md 第 ⑤ 条）。WebMCP 是实验中的标准，处在 Chrome 的 origin trial 阶段。不为它多发请求。MCP
+  `score_site` 摘要和 Action 的 job summary 显示同样的内容，`structuredContent` 带上这个字段，`--brief` 不显示。新的样例站
+  （`agent-ops`）覆盖每一项读法，并有测试证明：同样的页面去掉这些元素后，各档、分数和档位都不变。
+
 ## [1.10.0] — 2026-11-28
 
 ### 新增
