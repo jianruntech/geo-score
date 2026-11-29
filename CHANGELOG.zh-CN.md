@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-11-29
+
 ### 新增
 - **AI 代理可操作性：只测量，从不计分。** 报告在「Outside the score」之后新增一节 **AI agent operability (measured, not
   scored)**，JSON 新增可选字段 `agent_operability`（`schema/report.v2.json`）：从抽样页面的服务端 HTML 读出浏览器里的 AI 代理能操作哪些东西。
@@ -1085,7 +1087,8 @@ v1.0 与 v1.1 的分数**不可直接比较**。v1.0 的量表与已发布的五
 量表 v1.0：5 个支柱共 **29 项检查**，名义满分 100，每项有达标条件和计分类型，三态计分与分数段；附 `SKILL.md`、
 AI 爬虫 UA 列表、各引擎选源方式说明和示例报告。详细条目见[英文版](CHANGELOG.md#100--2026-09-08)。
 
-[Unreleased]: https://github.com/jianruntech/geo-score/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/jianruntech/geo-score/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/jianruntech/geo-score/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/jianruntech/geo-score/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/jianruntech/geo-score/compare/v1.8.4...v1.9.0
 [1.8.4]: https://github.com/jianruntech/geo-score/compare/v1.8.3...v1.8.4

@@ -5,6 +5,8 @@ The **rubric** is versioned separately from the repository — see `rubric/`.
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-11-29
+
 ### Added
 - **AI agent operability, measured and never scored.** After the "Outside the score" lines the report has a section,
   **AI agent operability (measured, not scored)**, and the JSON an optional `agent_operability` field
@@ -1674,7 +1676,8 @@ Corrections made in that window are listed under *Fixed before first tag*.
 Remediation (fix templates, content rewriting, per-engine tactics) is deliberately
 out of scope. See [Scope](README.md#scope--what-this-does-not-do).
 
-[Unreleased]: https://github.com/jianruntech/geo-score/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/jianruntech/geo-score/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/jianruntech/geo-score/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/jianruntech/geo-score/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/jianruntech/geo-score/compare/v1.8.4...v1.9.0
 [1.8.4]: https://github.com/jianruntech/geo-score/compare/v1.8.3...v1.8.4
