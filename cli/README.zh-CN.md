@@ -319,8 +319,8 @@ AI 代理能操作哪些东西。浏览器里的代理靠截图、DOM 和无障�
 `score_site` 摘要和 Action 的 job summary 显示同样的内容，`--brief` 不显示。
 
 - **在表单上声明的 WebMCP 工具**（`webmcp_forms`）：`toolname` 和 `tooldescription` 都不为空的 `<form>`，列出前 10 个工具名。
-- **在内联脚本里注册的 WebMCP 工具**（`webmcp_inline_tools`）：没有 `src` 的脚本里，按原样出现 `modelContext.registerTool(` 的次数
-  （`document.modelContext.registerTool(`，或旧写法 `navigator.modelContext.registerTool(`）。带 `src` 的外部脚本不抓取，报告写明有几个：
+- **在内联脚本里注册的 WebMCP 工具**（`webmcp_inline_tools`）：没有 `src` 的脚本里，按原样出现 `modelContext.registerTool(` 或
+  `modelContext?.registerTool(` 的次数（`document.modelContext` 和旧写法 `navigator.modelContext` 都算）；调用中间带空白的不算。带 `src` 的外部脚本不抓取，报告写明有几个：
   它们注册的工具看不见。WebMCP 是实验中的标准，处在 Chrome 的 origin trial 阶段。
 - **没有可交互 role 的可点击元素**（`nonsemantic_clickables`）：带 `onclick` 属性（空值也算）的 `div`、`span`、`li`、`td`、`img` 和 `p`，
   而且它的 `role`（不分大小写，按空格拆开）里没有 button、link、menuitem、tab、checkbox、radio、switch、option 中的任何一个。用
@@ -330,7 +330,8 @@ AI 代理能操作哪些东西。浏览器里的代理靠截图、DOM 和无障�
   input 不计入，蜜罐也不计入：带 `aria-hidden="true"` 的控件，或者同时带 `tabindex="-1"` 和 `autocomplete="off"` 的控件。
 - **没有名称的按钮**（`unnamed_buttons`）：`<button>`、带 `role="button"` 的元素，以及 type 为 submit 或 button 的 input，里面没有文字
   （svg 里 `<title>` 的字算文字，script、style、template 里的字不算），没有 `aria-label`、`aria-labelledby` 或 `title`，里面的图片没有
-  `alt`（带 `role="button"` 的图片，自己的 `alt` 就是名称），input 还没有 `value`。只有空白的属性值算空。
+  `alt`（带 `role="button"` 的图片，自己的 `alt` 就是名称），input 还没有 `value`。没写 `value` 属性的 submit 类型 input 不计入：
+  浏览器会给它默认名称 Submit。只有空白的属性值算空。
 - **未测量**（`not_measured`）：盖在控件上的透明层、可点击元素的 `cursor: pointer`、控件大小和布局稳定，都要渲染页面才能测。
   它们列为未测量，从不当作 0。
 

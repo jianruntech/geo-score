@@ -40,13 +40,13 @@
   "_agent_operability": {
     "pages_read": 3,
     "webmcp_forms": 1,
-    "webmcp_inline_tools": 2,
+    "webmcp_inline_tools": 3,
     "nonsemantic_clickables": 1,
     "unlabeled_controls": 1,
     "unnamed_buttons": 1
   },
   "_notes": {
-    "_agent_operability": "Measured, never scored. The homepage's controls are all real and named (a search form, a labelled select, a button named by aria-label, one by its image's alt, a submit input with a value, a hidden input): nothing there counts. The shop page counts one clickable div and not the div with role=button beside it, one field named only by its placeholder and not the one inside a label or the two honeypots, and one icon-only button and not the one with aria-label. The booking page has one form with toolname and tooldescription (the one without a description is not a tool) and two registerTool calls in inline scripts, document.modelContext and navigator.modelContext; its external script is not fetched. Served without what sits between <!--ops--> and <!--/ops-->, every tier, the score and the band are the same."
+    "_agent_operability": "Measured, never scored. The homepage's controls are all real and named (a search form, a labelled select, a button named by aria-label, one by its image's alt, a submit input with a value, one without a value attribute, which the browser names Submit, a hidden input): nothing there counts. The shop page counts one clickable div and not the div with role=button beside it, one field named only by its placeholder and not the one inside a label or the two honeypots, and one icon-only button and not the one with aria-label. The booking page has one form with toolname and tooldescription (the one without a description is not a tool) and three registerTool calls in inline scripts: document.modelContext.registerTool(, navigator.modelContext.registerTool( and navigator.modelContext?.registerTool(; its external script is not fetched. Served without what sits between <!--ops--> and <!--/ops-->, every tier, the score and the band are the same."
   },
   "g.robots": 5,
   "g.reachable": 5,

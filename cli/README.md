@@ -388,9 +388,9 @@ MCP `score_site` summary and the Action's job summary show the same lines, and `
 
 - **WebMCP tools declared on forms** (`webmcp_forms`): `<form>` elements whose `toolname` and `tooldescription` are both
   non-empty, with the first 10 names.
-- **WebMCP tools registered in inline scripts** (`webmcp_inline_tools`): how many times `modelContext.registerTool(`
-  appears, as written (`document.modelContext.registerTool(`, or the older `navigator.modelContext.registerTool(`), in
-  the scripts without a `src`. A script loaded from a `src` is not fetched, and the report says how many there are: a
+- **WebMCP tools registered in inline scripts** (`webmcp_inline_tools`): how many times `modelContext.registerTool(` or
+  `modelContext?.registerTool(` appears, as written (on `document.modelContext`, or the older `navigator.modelContext`),
+  in the scripts without a `src`; a call with white space inside it is not counted. A script loaded from a `src` is not fetched, and the report says how many there are: a
   tool one of them registers is not seen. WebMCP is an experimental standard, in a Chrome origin trial.
 - **Clickable elements without an interactive role** (`nonsemantic_clickables`): `div`, `span`, `li`, `td`, `img` and
   `p` elements with an `onclick` attribute, empty or not, whose `role` (in any letter case, a list split on white
@@ -403,7 +403,8 @@ MCP `score_site` summary and the Action's job summary show the same lines, and `
 - **Buttons without a name** (`unnamed_buttons`): `<button>` elements, elements with `role="button"` and inputs of type
   submit or button with no text inside (an svg's `<title>` is text; a script's, a style's or a template's is not), no
   `aria-label`, `aria-labelledby` or `title`, no image inside with an `alt` (an image with `role="button"` is named by
-  its own `alt`) and, for an input, no `value`. An attribute of white space alone is empty.
+  its own `alt`) and, for an input, no `value`. A submit input with no `value` attribute is not counted: the browser
+  names it Submit. An attribute of white space alone is empty.
 - **Not measured** (`not_measured`): transparent layers over controls, `cursor: pointer` on clickable elements, the size
   of controls and layout stability need the page rendered. They are listed as not measured, never as zero.
 

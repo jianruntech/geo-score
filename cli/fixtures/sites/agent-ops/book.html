@@ -33,6 +33,9 @@ if (navigator.modelContext) {
   navigator.modelContext.registerTool({name: "loavesToday", description: "The loaves baked today.", inputSchema: {type: "object", properties: {}}, execute: async () => "Rye and sourdough"});
 }
 </script>
+<script>
+navigator.modelContext?.registerTool({name: "collectionTimes", description: "When an order can be collected.", inputSchema: {type: "object", properties: {}}, execute: async () => "Every morning"});
+</script>
 <script src="/assets/tools.js"></script>
 <!--/ops-->
 </main>

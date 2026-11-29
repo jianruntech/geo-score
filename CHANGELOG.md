@@ -10,11 +10,13 @@ The **rubric** is versioned separately from the repository — see `rubric/`.
   **AI agent operability (measured, not scored)**, and the JSON an optional `agent_operability` field
   (`schema/report.v2.json`): what a browser agent can operate on the sampled pages, read from their server HTML. It
   counts WebMCP tools declared on forms (a `<form>` with a non-empty `toolname` and `tooldescription`, the names
-  listed); `modelContext.registerTool(` as written in inline scripts (`document.modelContext`, or the older
-  `navigator.modelContext`), since a script loaded from a `src` is not fetched and the report says how many there are;
+  listed); `modelContext.registerTool(` and `modelContext?.registerTool(` as written in inline scripts
+  (`document.modelContext`, or the older `navigator.modelContext`), since a script loaded from a `src` is not fetched
+  and the report says how many there are;
   `div`, `span`, `li`, `td`, `img` and `p` elements with an `onclick` attribute and no interactive role; form fields
   without an accessible name (no label tied to them, no `aria-label`, `aria-labelledby` or `title`; a placeholder is
-  not one, and hidden fields and honeypots are left out); and buttons without a name. Each reading gives a count over
+  not one, and hidden fields and honeypots are left out); and buttons without a name (a submit input with no `value`
+  attribute has the browser's default name and is not counted). Each reading gives a count over
   every sampled page, the pages it is on and its first samples, the element's opening tag quoted as site text. A
   listener added by JavaScript is not in the HTML, so it is not seen, and what needs a rendered page (transparent
   layers over controls, `cursor: pointer`, the size of controls, layout stability) is listed as not measured, never as

@@ -2648,9 +2648,10 @@ NOT_MEASURED_WORDS = {"transparent_overlays": "transparent layers over controls"
 # read as markup: the controls in it count, though text inside a template names no button
 _OPS_SKIP = re.compile(r"<!--|<(script|style)(?=[\s/>])", re.I)
 _ANY_TAG = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)")
-# counted as written: document.modelContext.registerTool( and the older navigator.modelContext.registerTool( both hold
-# it; modelContext?.registerTool( does not, nor a call with white space inside it
-REGISTER_TOOL = "modelContext.registerTool("
+# counted as written, with or without optional chaining: document.modelContext.registerTool( and the older
+# navigator.modelContext.registerTool( both hold the first, modelContext?.registerTool( is the second; a call with white
+# space inside it is neither
+REGISTER_TOOL = ("modelContext.registerTool(", "modelContext?.registerTool(")
 _OPS_TAGS = frozenset("form label input select textarea button img".split())
 
 
@@ -2763,7 +2764,9 @@ def page_operability(h):
         if name in ("input", "select", "textarea"):
             kind = attrs.get("type", "").strip().lower() if name == "input" else ""
             if kind in ("submit", "button"):
-                buttons.append([m.start(), gt, _ops_named(attrs) or bool(attrs.get("value", "").strip()), None, None])
+                # a submit input with no value attribute has the browser's default name (Submit); a button input has none
+                named = _ops_named(attrs) or bool(attrs.get("value", "").strip()) or (kind == "submit" and "value" not in attrs)
+                buttons.append([m.start(), gt, named, None, None])
             elif kind not in UNLABELED_SKIP_TYPES and not (
                     attrs.get("aria-hidden", "").strip().lower() == "true"
                     or (attrs.get("tabindex", "").strip() == "-1" and attrs.get("autocomplete", "").strip().lower() == "off")):
@@ -2790,7 +2793,7 @@ def page_operability(h):
             named = j < len(events) and events[j] < until
         if not named:
             note("unnamed", markup[start:end + 1])
-    found["inline_tools"] = sum(s.count(REGISTER_TOOL) for s in scripts)
+    found["inline_tools"] = sum(s.count(call) for s in scripts for call in REGISTER_TOOL)
     found["inline_scripts"], found["external_scripts"] = len(scripts), external
     return found
 
@@ -3089,7 +3092,8 @@ def operability_lines(ao, fmt="text"):
         found(f, "form"), ", named " + ", ".join(show(t) for t in f["toolnames"]) if f["toolnames"] else ""))
     t = ao["webmcp_inline_tools"]
     ext, inline = t.get("external_scripts") or 0, t.get("inline_scripts") or 0
-    out.append("WebMCP tools registered in inline scripts (calls written as modelContext.registerTool(; only inline scripts are "
+    out.append("WebMCP tools registered in inline scripts (calls written as modelContext.registerTool( or "
+               "modelContext?.registerTool(; only inline scripts are "
                "read%s): %s." % (
                    ", and the %s loaded from a src %s not fetched" % (many(ext, "script"), "is" if ext == 1 else "are")
                    if ext else "", "%s, in %s" % (found(t, "call"), many(inline, "inline script")) if inline
@@ -3100,7 +3104,7 @@ def operability_lines(ao, fmt="text"):
     out += rows(ao["unlabeled_controls"], "Form fields without a name (no label, aria-label, aria-labelledby or title; a "
                 "placeholder is not one; hidden fields and honeypots left out)", "field")
     out += rows(ao["unnamed_buttons"], "Buttons without a name (no text, aria-label, aria-labelledby, title, value, or "
-                "alt on an image inside)", "button")
+                "alt on an image inside; a submit input with no value attribute is named Submit by the browser)", "button")
     out.append("Not measured, since each needs the page rendered, and not measured is not zero: %s." % ", ".join(
         NOT_MEASURED_WORDS.get(k, k) for k in ao.get("not_measured") or OPERABILITY_NOT_MEASURED))
     if md:

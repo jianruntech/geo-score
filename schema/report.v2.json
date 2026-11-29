@@ -1041,7 +1041,7 @@
             "inline_scripts",
             "external_scripts"
           ],
-          "description": "WebMCP imperative tools: how many times modelContext.registerTool( appears, as written, in inline scripts only (document.modelContext.registerTool( and the older navigator.modelContext.registerTool( both hold it; modelContext?.registerTool( and a call with white space inside it do not). A script loaded from a src is not fetched.",
+          "description": "WebMCP imperative tools: how many times modelContext.registerTool( or modelContext?.registerTool( appears, as written, in inline scripts only (on document.modelContext, or the older navigator.modelContext; a call with white space inside it is not counted). A script loaded from a src is not fetched.",
           "properties": {
             "count": {
               "type": "integer",
@@ -1133,7 +1133,7 @@
             "pages",
             "samples"
           ],
-          "description": "<button> elements, elements with role=button (in any letter case, among a role list) and inputs of type submit or button without a name: no text inside (an svg's <title> is text; a script's, a style's or a template's is not), no non-empty aria-label, aria-labelledby or title, no image inside with a non-empty alt (an image with role=button is named by its own alt), and, for an input, no non-empty value. A value of white space alone is empty.",
+          "description": "<button> elements, elements with role=button (in any letter case, among a role list) and inputs of type submit or button without a name: no text inside (an svg's <title> is text; a script's, a style's or a template's is not), no non-empty aria-label, aria-labelledby or title, no image inside with a non-empty alt (an image with role=button is named by its own alt), and, for an input, no non-empty value. A submit input with no value attribute is not counted: the browser names it Submit. A value of white space alone is empty.",
           "properties": {
             "count": {
               "type": "integer",

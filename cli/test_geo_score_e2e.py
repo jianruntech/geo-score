@@ -1210,7 +1210,7 @@ class EndToEnd(unittest.TestCase):
         ao = report_for("agent-ops", masked=False)["agent_operability"]
         self.assertEqual(ao["webmcp_forms"], {"count": 1, "pages": 1, "toolnames": ["«site text: bookTable»"]})
         # each page's JSON-LD block is an inline script too: every script without src is read
-        self.assertEqual(ao["webmcp_inline_tools"], {"count": 2, "pages": 1, "inline_scripts": 5, "external_scripts": 1})
+        self.assertEqual(ao["webmcp_inline_tools"], {"count": 3, "pages": 1, "inline_scripts": 6, "external_scripts": 1})
         self.assertEqual(ao["nonsemantic_clickables"]["samples"],
                          ["«site text: <div class=\"card\" onclick=\"location.href='/shop.html#rye'\">»"])
         self.assertEqual(ao["unlabeled_controls"]["samples"],
@@ -1243,8 +1243,8 @@ class EndToEnd(unittest.TestCase):
         text = " ".join(v["report"][v["report"].index("AI agent operability"):].split())
         for said in ("WebMCP tools declared on forms (a form with toolname and tooldescription): 1 form on 1 page, named "
                      "«site text: bookTable».",
-                     "only inline scripts are read, and the 1 script loaded from a src is not fetched): 2 calls on 1 page, "
-                     "in 5 inline scripts.",
+                     "only inline scripts are read, and the 1 script loaded from a src is not fetched): 3 calls on 1 page, "
+                     "in 6 inline scripts.",
                      "WebMCP is experimental (a Chrome origin trial), and rubric v1.1 does not score it.",
                      "a listener added by JavaScript is not in the HTML): 1 element on 1 page:",
                      "Not measured, since each needs the page rendered, and not measured is not zero:"):
@@ -1256,7 +1256,7 @@ class EndToEnd(unittest.TestCase):
         good = " ".join(views("good")[1]["report"].split())
         self.assertIn("WebMCP tools declared on forms (a form with toolname and tooldescription): none.", good)
         self.assertIn("Buttons without a name (no text, aria-label, aria-labelledby, title, value, or alt on an image "
-                      "inside): none.", good)
+                      "inside; a submit input with no value attribute is named Submit by the browser): none.", good)
 
     def test_hostile_operability_samples_are_fenced_in_the_views(self):
         # the hostile homepage's onclick, toolname and placeholder carry the injection text, with a bidi override: the

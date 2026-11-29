@@ -1235,9 +1235,15 @@ eq(_n('<input aria-label="Email"><input aria-labelledby="h"><input title="Email"
 eq(_n('<label>Email</label><input type="email">', "unlabeled_controls"), 1, "a label that has closed names nothing after it")
 # unnamed_buttons
 eq(_n('<button class="close"><svg aria-hidden="true"><path d="M0"/></svg></button><button><img src="x.png" alt=""></button>'
-      '<button> &nbsp; </button><div role="button"><i class="icon"></i></div><input type="submit"><input type="button" '
+      '<button> &nbsp; </button><div role="button"><i class="icon"></i></div><input type="button"><input type="button" '
       'value=" "><img role="button" src="x.png" alt="">', "unnamed_buttons"), 7,
-   "a button with only an icon, an empty alt, white space, or an input without a value has no name")
+   "a button with only an icon, an empty alt, white space, or a button input without a value has no name")
+eq(_n('<input type="submit"><input type="SUBMIT"><input type="reset"><button type="submit"></button>'
+      '<button type="reset"></button>', "unnamed_buttons"), 2,
+   "a submit input without a value attribute has the browser's default name, and a reset input is not counted; "
+   "a <button> of any type still needs a name of its own")
+eq(_n('<input type="submit" value=""><input type="submit" value="  ">', "unnamed_buttons"), 2,
+   "a submit input whose value is written empty, or white space, has no name")
 eq(_n('<button>Go</button><button><span class="sr-only">Search</span></button><button aria-label="Menu"></button>'
       '<button aria-labelledby="m"></button><button title="Help"></button><button><img src="x" alt="Close"></button>'
       '<input type="submit" value="Send"><input type="button" aria-label="Open"><div role="button">Open</div>'
@@ -1269,9 +1275,12 @@ _wt = _ao('<script>document.modelContext.registerTool({name: "a"}); document.mod
           '<p>document.modelContext.registerTool( in prose</p>')["webmcp_inline_tools"]
 eq(_wt, {"count": 3, "pages": 1, "inline_scripts": 2, "external_scripts": 1},
    "document and navigator count, each call; not an external script, a commented-out script or prose")
-eq(_n('<script>navigator.modelContext?.registerTool({}); navigator.modelContext . registerTool ({}); '
-      'mc.registerTool({})</script>', "webmcp_inline_tools"), 0,
-   "counted as written: optional chaining, white space inside the call or another receiver is not counted")
+eq(_n('<script>navigator.modelContext?.registerTool({}); document.modelContext?.registerTool({}); '
+      'window.navigator.modelContext?.registerTool({})</script>', "webmcp_inline_tools"), 3,
+   "optional chaining counts, on document and on navigator, as written")
+eq(_n('<script>navigator.modelContext . registerTool ({}); navigator.modelContext.registerTool?.({}); '
+      'navigator.modelContext ?. registerTool({}); mc.registerTool({})</script>', "webmcp_inline_tools"), 0,
+   "counted as written: white space inside the call, an optional call or another receiver is not counted")
 eq(_n('<script type="application/ld+json">{"x": "document.modelContext.registerTool("}</script>'
       '<script type="text/template">navigator.modelContext.registerTool(</script>', "webmcp_inline_tools"), 2,
    "every script without src is inline, whatever its type")
